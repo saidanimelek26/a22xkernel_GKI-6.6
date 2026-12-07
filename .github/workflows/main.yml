@@ -1,0 +1,64 @@
+name: Build Samsung A22 5G (a22x) Kernel
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-kernel:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+          df -h
+
+      - name: Install build dependencies & LLVM/Clang
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison flex libssl-dev libelf-dev \
+            build-essential python3 cpio lz4 xz-utils \
+            device-tree-compiler zip unzip \
+            clang lld llvm
+
+      - name: Verify toolchain
+        run: |
+          clang --version
+          ld.lld --version
+          llvm-strip --version
+
+      - name: Configure kernel (a22x_defconfig)
+        run: |
+          chmod +x build_a22x.sh
+          ./build_a22x.sh a22x_defconfig
+
+      - name: Build Image.gz and modules
+        run: |
+          ./build_a22x.sh KCFLAGS="-Wno-error" Image.gz modules
+
+      - name: Collect build artifacts
+        run: |
+          mkdir -p artifacts/modules
+          cp OUT/arch/arm64/boot/Image.gz artifacts/
+          for ko in $(find OUT kernel/kernel_device_modules-6.6 -name "*.ko"); do
+            llvm-strip --strip-debug -o "artifacts/modules/$(basename "$ko")" "$ko"
+          done
+          ls -lh artifacts/
+          ls artifacts/modules/ | wc -l
+
+      - name: Upload Kernel & Modules Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: a22x-kernel-6.6.50
+          path: artifacts/
+          retention-days: 14
