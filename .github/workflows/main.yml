@@ -40,7 +40,9 @@ jobs:
       - name: Configure kernel (a22x_defconfig)
         run: |
           chmod +x build_a22x.sh
-          ./build_a22x.sh a22x_defconfig
+          mkdir -p OUT
+          cp kernel/kernel_device_modules-6.6/arch/arm64/configs/a22x_defconfig OUT/.config
+          ./build_a22x.sh olddefconfig
 
       - name: Build Image.gz and modules
         run: |
@@ -61,4 +63,3 @@ jobs:
         with:
           name: a22x-kernel-6.6.50
           path: artifacts/
-          retention-days: 14
